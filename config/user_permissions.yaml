@@ -1,0 +1,246 @@
+# 用户权限表：用户类别（角色）× 数据表 × 增删改查
+#
+# 设计约定
+# --------
+# * 角色是“用户类别”，一个用户通过 `principals` 映射到唯一角色；
+# * 权限只对**具体数据表**生效，未列出的表默认拒绝（fail-closed）；
+# * 四项操作对应 SQL 语义：
+#     select = 查询/读取     insert = 新增
+#     update = 修改/更新     delete = 删除
+# * 题目/流程涉及的读操作统一走 select；写入类工具（后续扩展）走 insert/update/delete；
+# * `enforce` 打开后，工具执行与表结构注入都会先过权限校验，拒绝事件写入
+#   `data/permission_audit.jsonl`；
+# * 修改本文件后无需重启代码：`PermissionTable.reload()` / Web 系统管理页会重新读取。
+version: 1
+enforce: true
+default_role: viewer
+audit_path: data/permission_audit.jsonl
+
+actions:
+  select:
+    name: 查询
+    sql: SELECT
+    description: 读取表结构与要素数据
+  insert:
+    name: 新增
+    sql: INSERT
+    description: 向表中写入新要素/记录
+  update:
+    name: 修改
+    sql: UPDATE
+    description: 修改已有要素的属性或几何
+  delete:
+    name: 删除
+    sql: DELETE
+    description: 删除表中已有要素/记录（不可撤销）
+
+roles:
+  admin:
+    name: 系统管理员
+    description: 运维与数据治理人员，可对全部业务表做增删改查；审计日志只追加不删除。
+    rank: 100
+  analyst:
+    name: 业务分析员
+    description: 业务处室分析人员，可查询全部业务表并新增/修改业务数据，不允许删除。
+    rank: 70
+  operator:
+    name: 运维操作员
+    description: 现场运维人员，可查询业务表、修改设备/管线状态，不允许新增或删除。
+    rank: 50
+  viewer:
+    name: 访客（只读）
+    description: 外部访客与演示账号，只能查询公开业务表，不能写入。
+    rank: 10
+
+# 用户 → 角色（演示与 CLI 的 --user 解析用；生产环境应换成统一身份认证）
+principals:
+  admin: admin
+  zhang.ops: operator
+  li.analyst: analyst
+  guest: viewer
+
+# 表级权限：每张表显式列出 角色 → 允许的操作
+tables:
+  construction_areas:
+    name: 施工区
+    domain: general
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select]
+      viewer: [select]
+  gas_devices:
+    name: 燃气设备
+    domain: gas
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  gas_pipelines:
+    name: 燃气管线
+    domain: gas
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  water_pipelines:
+    name: 给排水管线
+    domain: water
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  demo_roads:
+    name: 道路
+    domain: general
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select]
+      viewer: [select]
+  region_stat:
+    name: 行政区统计
+    domain: general
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select]
+      viewer: [select]
+  import_batches:
+    name: 数据导入批次
+    domain: general
+    sensitivity: internal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select]
+      operator: [select]
+      viewer: []
+  invalid_geometry_cases:
+    name: 无效几何测试样例
+    domain: general
+    sensitivity: internal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select]
+      operator: [select]
+      viewer: []
+  srid_input_examples:
+    name: 坐标系转换样例
+    domain: general
+    sensitivity: internal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select]
+      operator: [select]
+      viewer: []
+  # ---- 示例/演示表结构（SCHEMA_SOURCE=demo 时使用，与真实表同规则） ----
+  gas_pipeline:
+    name: 燃气管线（示例）
+    domain: gas
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  gas_valve:
+    name: 燃气阀门（示例）
+    domain: gas
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  water_pipeline:
+    name: 给排水管段（示例）
+    domain: water
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  water_meter:
+    name: 水表（示例）
+    domain: water
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select]
+      viewer: [select]
+  # ---- 领域分类中提到、但当前 dev20 库未内置的预留业务表 ----
+  power_line:
+    name: 电力线路
+    domain: power
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  transformer_station:
+    name: 变电站
+    domain: power
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  power_cable:
+    name: 电力电缆
+    domain: power
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select, update]
+      viewer: [select]
+  road_network:
+    name: 道路网
+    domain: general
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select]
+      viewer: [select]
+  land_use_2023:
+    name: 2023 年土地利用
+    domain: general
+    sensitivity: normal
+    roles:
+      admin: [select, insert, update, delete]
+      analyst: [select, insert, update]
+      operator: [select]
+      viewer: [select]
+
+# 工具 → 需要的操作：读算子按 select 校验，写入算子按对应操作校验
+tool_actions:
+  query_features: select
+  buffer_features: select
+  union_features: select
+  clip_features: select
+  measure_features: select
+  summarize_features: select
+  calculate_ratio: select
+  buffer_geometry: select
+  intersection_geometry: select
+  measure_geometry: select
+
+# 审计与兜底
+audit:
+  enabled: true
+  max_entries: 500          # 超过后只保留最近 N 条（防止日志无限增长）
+  keep_denied_always: true   # 拒绝事件不参与裁剪
