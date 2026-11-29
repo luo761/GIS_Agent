@@ -432,7 +432,16 @@
             chip.textContent = "人工反馈：" + res.feedback.label;
             bar.appendChild(chip);
           }
-          GIS.toast("已记录反馈：答案" + res.feedback.label, satisfied ? "ok" : "warn", "人工判定");
+          const evo = (res.feedback && res.feedback.evolution) || null;
+          const labels = result.labels || {};
+          const delta = evo && evo.changes && evo.changes.length
+            ? " · " + evo.changes.map((c) => "智能体 " + c.agent_name + " " +
+                c.dims.map((d) => (labels[d] || d) + " " + Number(c.before[d]).toFixed(2) + "→" + Number(c.after[d]).toFixed(2)).join("、")).join("；")
+            : " · 本次没有可进化的子任务";
+          GIS.toast("已记录反馈：答案" + res.feedback.label + delta, satisfied ? "ok" : "warn",
+            "人工判定 · 能力向量已更新");
+          refreshCapability();
+          refreshSideCapability();
         } catch (err) {
           if (bar) bar.querySelectorAll("button").forEach((b) => { b.disabled = false; });
           GIS.toast(err.message || "反馈提交失败", "err");

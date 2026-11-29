@@ -1136,17 +1136,80 @@ def get_run(run_id: str) -> dict[str, Any] | None:
             return run
     return None
 
+def apply_feedback_evolution(run: dict[str, Any], satisfied: bool) -> dict[str, Any]:
+    """把人工反馈写回能力向量：满意=成功经验，不满意=失败经验。
+
+    以本次运行开始前的能力快照为基准重算，因此重复提交反馈、或阶段⑤已自动
+    判定过的情况都不会叠加，人工判定始终是最终结果。
+    """
+    state = demo_capability()
+    agents = state.get("agents") or {}
+    evo = CONFIG.evolution
+    gain = float(evo.get("success_gain", 0.10))
+    loss = float(evo.get("failure_loss", 0.08))
+    v_min = float(evo.get("min_value", 0.05))
+    v_max = float(evo.get("max_value", 0.99))
+    nd = int(evo.get("decimals", 4))
+    initial = float(state.get("initial_capability", 0.5))
+    dims_all = list(state.get("dimensions") or CONFIG.dimensions)
+    outcome = "success" if satisfied else "failed"
+    snapshot = (run.get("capability_before") or {}).get("agents") or {}
+
+    changes: list[dict[str, Any]] = []
+    for sub in run.get("subtasks") or []:
+        agent_id = sub.get("agent_id")
+        if not agent_id or agent_id not in agents:
+            continue
+        if agent_id in snapshot:  # 回到运行前状态，避免与自动判定叠加
+            agents[agent_id]["capabilities"] = dict(snapshot[agent_id].get("capabilities") or {})
+            agents[agent_id]["stats"] = dict(snapshot[agent_id].get("stats") or {})
+        dims = [d for d in (sub.get("required_capabilities") or []) if d in dims_all] or dims_all
+        caps = agents[agent_id].setdefault("capabilities", {})
+        before = {d: round(float(caps.get(d, initial)), nd) for d in dims}
+        for dim in dims:
+            value = float(caps.get(dim, initial))
+            nxt = value + gain * (v_max - value) if outcome == "success" else value - loss * (value - v_min)
+            caps[dim] = round(max(v_min, min(v_max, nxt)), nd)
+        stats = agents[agent_id].setdefault("stats", {})
+        stats["attempts"] = int(stats.get("attempts", 0)) + 1
+        key = "successes" if outcome == "success" else "failures"
+        stats[key] = int(stats.get(key, 0)) + 1
+        after = {d: round(float(caps[d]), nd) for d in dims}
+        changes.append({
+            "subtask_id": sub.get("subtask_id"),
+            "agent_id": agent_id,
+            "agent_name": agents[agent_id].get("name") or agent_id,
+            "dims": dims,
+            "before": before,
+            "after": after,
+            "delta": {d: round(after[d] - before[d], nd + 2) for d in dims},
+        })
+
+    if changes:
+        state.setdefault("history", []).append({
+            "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "source": "human_feedback",
+            "run_id": run.get("run_id"),
+            "outcome": outcome,
+            "question": run.get("question"),
+            "changes": changes,
+        })
+        save_demo_capability(state)
+    return {"outcome": outcome, "changes": changes}
+
 def save_run_feedback(run_id: str, satisfied: bool, comment: str = "") -> dict[str, Any] | None:
-    """记录用户对执行结果的人工反馈：满意表示答案正确，不满意表示答案错误。"""
+    """记录用户对执行结果的人工反馈，并按反馈驱动对应智能体的能力进化。"""
     runs = load_runs()
     for run in runs:
         if run.get("run_id") != run_id:
             continue
+        evolution = apply_feedback_evolution(run, satisfied)
         run["feedback"] = {
             "satisfied": bool(satisfied),
             "label": "正确" if satisfied else "错误",
             "comment": (comment or "").strip()[:200],
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "evolution": evolution,
         }
         _write_json(DEMO_RUNS_PATH, runs)
         return run
