@@ -1,0 +1,80 @@
+[
+  {
+    "step_question": "统计 gas_devices 表中 status = '正常' 且 geom 严格位于 construction_areas 表中 code = 'A001' 的施工区面要素内部的燃气设备数量（使用 ST_Within，边界上的设备不计入）。",
+    "step_alias": "",
+    "params": {},
+    "note": "planned",
+    "lesson": "",
+    "plan": {
+      "nodes": [
+        {
+          "id": "s1",
+          "action": "query_features",
+          "params": {
+            "layer_name": "construction_areas",
+            "filters": {
+              "code": "A001"
+            },
+            "fields": [
+              "code",
+              "geom"
+            ]
+          },
+          "depends_on": []
+        },
+        {
+          "id": "s2",
+          "action": "query_features",
+          "params": {
+            "layer_name": "gas_devices",
+            "filters": {
+              "status": "正常"
+            },
+            "target": "s1.geom",
+            "relation": "ST_Within",
+            "fields": [
+              "id",
+              "code",
+              "geom"
+            ]
+          },
+          "depends_on": [
+            "s1"
+          ]
+        },
+        {
+          "id": "s3",
+          "action": "summarize_features",
+          "params": {
+            "input": "s2",
+            "aggregate": "count",
+            "distinct_by": "id"
+          },
+          "depends_on": [
+            "s2"
+          ]
+        }
+      ],
+      "edges": [
+        [
+          "s1",
+          "s2"
+        ],
+        [
+          "s2",
+          "s3"
+        ]
+      ]
+    },
+    "ts": "2026-11-25 11:50:18"
+  },
+  {
+    "step_question": "统计 gas_devices 表中 status = '正常' 且 geom 严格位于 construction_areas 表中 code = 'A001' 的施工区面要素内部的燃气设备数量（使用 ST_Within，边界上的设备不计入）。",
+    "step_alias": "",
+    "params": {},
+    "note": "executed",
+    "lesson": "",
+    "outcome": "success",
+    "ts": "2026-11-25 11:50:23"
+  }
+]

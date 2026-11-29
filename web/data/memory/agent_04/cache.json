@@ -1,0 +1,223 @@
+[
+  {
+    "question": "在 PostGIS 数据集上，基于 construction_areas 图层完成：计算所有水管位于施工区 A003 实体部分内的总长度（米），排除孔洞，包含边界接触。（语义约束：边界接触按 ST_Intersects 计入；孔洞不属于实体区域，需排除；平面坐标 EPSG:3857，长度 meter / 面积 square_meter。）",
+    "plan": {
+      "nodes": [
+        {
+          "id": "s1",
+          "action": "query_features",
+          "label": "要素查询",
+          "params": {
+            "layer_name": "construction_areas",
+            "filters": [
+              {
+                "field": "code",
+                "operator": "eq",
+                "value": "A003"
+              }
+            ],
+            "fields": [
+              "code",
+              "geom"
+            ]
+          },
+          "depends_on": []
+        },
+        {
+          "id": "s2",
+          "action": "query_features",
+          "label": "要素查询",
+          "params": {
+            "layer_name": "water_pipelines",
+            "filters": [],
+            "fields": [
+              "code",
+              "pressure_level",
+              "geom"
+            ],
+            "relation": "ST_Intersects",
+            "target": {
+              "$ref": "s1.result.geometry"
+            }
+          },
+          "depends_on": [
+            "s1"
+          ]
+        },
+        {
+          "id": "s3",
+          "action": "clip_features",
+          "label": "裁剪到区域",
+          "params": {
+            "input": {
+              "$ref": "s2.result.feature_set"
+            },
+            "clip_geom": {
+              "$ref": "s1.result.geometry"
+            }
+          },
+          "depends_on": [
+            "s2",
+            "s1"
+          ]
+        },
+        {
+          "id": "s4",
+          "action": "measure_features",
+          "label": "要素集量测",
+          "params": {
+            "input": {
+              "$ref": "s3.result.feature_set"
+            },
+            "operation": "ST_Length",
+            "unit": "meter"
+          },
+          "depends_on": [
+            "s3"
+          ]
+        }
+      ],
+      "edges": [
+        [
+          "s1",
+          "s2"
+        ],
+        [
+          "s2",
+          "s3"
+        ],
+        [
+          "s1",
+          "s3"
+        ],
+        [
+          "s3",
+          "s4"
+        ]
+      ]
+    },
+    "outcome": "unknown",
+    "note": "unjudged",
+    "error": "",
+    "lesson": "",
+    "ts": "2026-11-22 10:15:18"
+  },
+  {
+    "question": "在 PostGIS 数据集上，基于 construction_areas、region_stat 图层完成：1。（语义约束：平面坐标 EPSG:3857，长度 meter / 面积 square_meter。）",
+    "plan": {
+      "nodes": [
+        {
+          "id": "s1",
+          "action": "query_features",
+          "label": "要素查询",
+          "params": {
+            "layer_name": "construction_areas",
+            "filters": [
+              {
+                "field": "code",
+                "operator": "eq",
+                "value": "A001"
+              }
+            ],
+            "fields": [
+              "code",
+              "geom"
+            ]
+          },
+          "depends_on": []
+        },
+        {
+          "id": "s2",
+          "action": "query_features",
+          "label": "要素查询",
+          "params": {
+            "layer_name": "region_stat",
+            "filters": [],
+            "fields": [
+              "code",
+              "status",
+              "geom"
+            ],
+            "relation": "ST_Intersects",
+            "target": {
+              "$ref": "s1.result.geometry"
+            }
+          },
+          "depends_on": [
+            "s1"
+          ]
+        }
+      ],
+      "edges": [
+        [
+          "s1",
+          "s2"
+        ]
+      ]
+    },
+    "outcome": "unknown",
+    "note": "unjudged",
+    "error": "",
+    "lesson": "",
+    "ts": "2026-11-25 10:40:50"
+  },
+  {
+    "question": "在 PostGIS 数据集上，基于 construction_areas 图层完成：帮我看看（补充说明：分析对象=燃气设备；空间范围=施工区 A001；输出指标=数量）。（语义约束：平面坐标 EPSG:3857，长度 meter / 面积 square_meter。）",
+    "plan": {
+      "nodes": [
+        {
+          "id": "s1",
+          "action": "query_features",
+          "label": "要素查询",
+          "params": {
+            "layer_name": "construction_areas",
+            "filters": [
+              {
+                "field": "code",
+                "operator": "eq",
+                "value": "A001"
+              }
+            ],
+            "fields": [
+              "code",
+              "geom"
+            ]
+          },
+          "depends_on": []
+        },
+        {
+          "id": "s2",
+          "action": "query_features",
+          "label": "要素查询",
+          "params": {
+            "layer_name": "gas_devices",
+            "filters": [],
+            "fields": [
+              "code",
+              "device_type",
+              "geom"
+            ],
+            "relation": "ST_Intersects",
+            "target": {
+              "$ref": "s1.result.geometry"
+            }
+          },
+          "depends_on": [
+            "s1"
+          ]
+        }
+      ],
+      "edges": [
+        [
+          "s1",
+          "s2"
+        ]
+      ]
+    },
+    "outcome": "unknown",
+    "note": "unjudged",
+    "error": "",
+    "lesson": "",
+    "ts": "2026-11-26 16:24:22"
+  }
+]
