@@ -148,6 +148,20 @@
       "<button class='btn sm ghost' id='retryRun'>重新运行</button></div>";
   }
 
+  // 结果人工反馈：满意=答案正确，不满意=答案错误（写入运行记录，可在执行流中回看）
+  function feedbackBar(run) {
+    const fb = run.feedback || null;
+    const btns = !fb && GIS.state.mode === "live"
+      ? "<button class='btn sm' data-feedback='1'>" + GIS.ui.icon("check") + "满意 · 答案正确</button>" +
+        "<button class='btn sm ghost' data-feedback='0'>" + GIS.ui.icon("close") + "不满意 · 答案错误</button>"
+      : "";
+    return "<div class='row wrap' id='feedbackBar' style='gap:8px;align-items:center;margin:0 0 14px'>" +
+      "<span class='small muted'>本次结果是否正确？</span>" +
+      btns +
+      (fb ? "<span class='chip " + (fb.satisfied ? "ok" : "err") + "'>人工反馈：" + esc(fb.label) + "</span>" : "") +
+      "</div>";
+  }
+
   function outputForRun(run) {
     const ev = run.flow.evaluate || {};
     const verdict = GIS.flow.verdict(ev);
@@ -180,6 +194,7 @@
       "<div class='right'><span class='chip " + (GIS.state.mode === "live" ? "ok" : "warn") + "'>" +
       (GIS.state.mode === "live" ? "本地演示引擎" : "静态快照") + "</span></div></div>" +
       actions +
+      (run.is_valid === false ? "" : feedbackBar(run)) +
       (run.is_valid === false ? clarifyCard(run) : "") +
       GIS.flow.render(run.flow, { run }) +
       "</div>";
@@ -398,6 +413,30 @@
         if (count) count.textContent = merged.length + " / 2000";
         GIS.toast("已追加：「" + parts.join("；") + "」", "ok", "从阶段① 重新判定");
         run();
+      });
+    });
+    out.querySelectorAll("[data-feedback]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const satisfied = btn.getAttribute("data-feedback") === "1";
+        const bar = document.getElementById("feedbackBar");
+        if (bar) bar.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+        try {
+          const res = await GIS.api.post(
+            "/api/runs/" + encodeURIComponent(result.run_id) + "/feedback", { satisfied }
+          );
+          result.feedback = res.feedback;
+          if (bar) {
+            bar.querySelectorAll("button").forEach((b) => b.remove());
+            const chip = document.createElement("span");
+            chip.className = "chip " + (satisfied ? "ok" : "err");
+            chip.textContent = "人工反馈：" + res.feedback.label;
+            bar.appendChild(chip);
+          }
+          GIS.toast("已记录反馈：答案" + res.feedback.label, satisfied ? "ok" : "warn", "人工判定");
+        } catch (err) {
+          if (bar) bar.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+          GIS.toast(err.message || "反馈提交失败", "err");
+        }
       });
     });
   }

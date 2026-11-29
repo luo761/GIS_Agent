@@ -22,6 +22,7 @@
       evaluation: (flow.evaluate || {}).evaluation,
       agent_names: (run.subtasks || []).map((s) => s.agent_name),
       verdict_mode: run.verdict_mode,
+      feedback: run.feedback || null,
     };
   }
 
@@ -64,6 +65,7 @@
         "<span>" + ((r.metrics || {}).elapsed_ms || 0) + " ms</span>" +
         "<span>智能体 " + esc((r.agent_names || []).join("、") || "—") + "</span>" +
         "</div></div>" +
+        (r.feedback ? "<span class='chip " + (r.feedback.satisfied ? "ok" : "err") + "'>人工：" + esc(r.feedback.label) + "</span>" : "") +
         "<span class='chip " + v.chip + "'>" + v.short + "</span>" +
         "</article>";
     }).join("");
@@ -89,6 +91,7 @@
       "<span class='chip mono'>" + (meta.elapsed_ms || 0) + " ms</span>" +
       "<span class='chip mono'>" + esc(run.created_at || "") + "</span>" +
       "<span class='chip " + (run.verdict_mode === "auto" ? "muted" : "warn") + "'>判定：" + esc(run.verdict_mode || "auto") + "</span>" +
+      (run.feedback ? "<span class='chip " + (run.feedback.satisfied ? "ok" : "err") + "'>人工反馈：" + esc(run.feedback.label) + "（" + esc(run.feedback.created_at || "") + "）</span>" : "") +
       "</div>" +
       GIS.flow.render(run.flow, { run }) + "</div></div>";
   }

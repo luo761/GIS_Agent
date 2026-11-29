@@ -1136,6 +1136,22 @@ def get_run(run_id: str) -> dict[str, Any] | None:
             return run
     return None
 
+def save_run_feedback(run_id: str, satisfied: bool, comment: str = "") -> dict[str, Any] | None:
+    """记录用户对执行结果的人工反馈：满意表示答案正确，不满意表示答案错误。"""
+    runs = load_runs()
+    for run in runs:
+        if run.get("run_id") != run_id:
+            continue
+        run["feedback"] = {
+            "satisfied": bool(satisfied),
+            "label": "正确" if satisfied else "错误",
+            "comment": (comment or "").strip()[:200],
+            "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        _write_json(DEMO_RUNS_PATH, runs)
+        return run
+    return None
+
 
 # ---------------------------------------------------------------------------
 # 检索

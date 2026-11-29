@@ -167,6 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                     "task_type": r.get("task_type"),
                     "metrics": r.get("metrics"),
                     "evaluation": (r.get("flow") or {}).get("evaluate", {}).get("evaluation"),
+                    "feedback": r.get("feedback"),
                     "agent_names": [
                         s.get("agent_name") for s in (r.get("subtasks") or [])
                     ],
@@ -228,6 +229,18 @@ class Handler(BaseHTTPRequestHandler):
         _error(self, 404, "未知接口")
 
     def _api_post(self, path: str, payload: dict) -> None:
+        if path.startswith("/api/runs/") and path.endswith("/feedback"):
+            run_id = path[len("/api/runs/"):-len("/feedback")].strip("/")
+            satisfied = payload.get("satisfied")
+            if not isinstance(satisfied, bool):
+                _error(self, 400, "satisfied 需为 true / false")
+                return
+            run = ds.save_run_feedback(run_id, satisfied, str(payload.get("comment") or ""))
+            if not run:
+                _error(self, 404, "运行记录不存在")
+            else:
+                _json_response(self, {"run_id": run_id, "feedback": run["feedback"]})
+            return
         if path == "/api/run":
             question = str(payload.get("question") or "").strip()
             truth = str(payload.get("truth") or "").strip()
