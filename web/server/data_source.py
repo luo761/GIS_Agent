@@ -1156,6 +1156,7 @@ def apply_feedback_evolution(run: dict[str, Any], satisfied: bool) -> dict[str, 
     snapshot = (run.get("capability_before") or {}).get("agents") or {}
 
     changes: list[dict[str, Any]] = []
+    events: list[dict[str, Any]] = []
     for sub in run.get("subtasks") or []:
         agent_id = sub.get("agent_id")
         if not agent_id or agent_id not in agents:
@@ -1185,15 +1186,31 @@ def apply_feedback_evolution(run: dict[str, Any], satisfied: bool) -> dict[str, 
             "delta": {d: round(after[d] - before[d], nd + 2) for d in dims},
         })
 
-    if changes:
-        state.setdefault("history", []).append({
+    for change in changes:
+        # 与 capability_store / demo_engine 一致的扁平事件结构，供能力进化图解析
+        events.append({
             "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
             "source": "human_feedback",
             "run_id": run.get("run_id"),
+            "agent_id": change["agent_id"],
+            "agent_name": change["agent_name"],
+            "dims": change["dims"],
             "outcome": outcome,
             "question": run.get("question"),
-            "changes": changes,
+            "task_signature": f"{run.get('domain') or ''}/{run.get('task_type') or ''}",
+            "before": change["before"],
+            "after": change["after"],
+            "delta": change["delta"],
+            "vector_before": change["before"],
+            "vector_after": change["after"],
+            "note": change.get("note", ""),
         })
+
+    if events:
+        history = state.setdefault("history", [])
+        for event in events:
+            event["index"] = len(history)
+            history.append(event)
         save_demo_capability(state)
     return {"outcome": outcome, "changes": changes}
 
